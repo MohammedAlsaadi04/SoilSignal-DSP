@@ -1,0 +1,9 @@
+* text=auto
+*.bat text eol=crlf
+*.csv text eol=lf
+
+# The acceptance manifest hashes these file bytes.
+config/testing_acceptance.json text eol=lf
+# The deterministic lab report also records the profile byte hash.
+config/qc_mendeley_v2.json text eol=lf
+data/metadata/testing_results.json text eol=lf

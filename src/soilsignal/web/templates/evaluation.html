@@ -1,0 +1,94 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import icon, status_pill %}
+{% macro score(value) %}{% if value is not none and value is defined %}{{ "%.2f"|format(value) }}{% else %}—{% endif %}{% endmacro %}
+{% block title %}Evaluation{% endblock %}
+{% block content %}
+<header class="page-header">
+  <div><div class="scope-label"><span></span>{{ run.source_label }}</div><h1>Evaluation</h1>
+    <p>{% if report and run.source_kind == 'synthetic_benchmark' %}Held-out synthetic fault scoring with separate truth labels and frozen detector profiles.{% else %}Review check activity and coverage on the selected observations.{% endif %}</p>
+  </div>
+  {% if report %}
+  <a class="button button-primary" href="{{ url_for('export', artifact='report', run=run.run_id) }}">{{ icon('download', 17) }} Export evaluation</a>
+  {% elif benchmark %}
+  <a class="button button-primary" href="{{ url_for('evaluation', run=benchmark.run_id) }}">Open benchmark {{ icon('arrow', 16) }}</a>
+  {% endif %}
+</header>
+{% if report and run.source_kind == 'synthetic_benchmark' and rates.get('faults') %}
+{% set totals = rates.get('counts', {}) %}
+<section class="metric-grid" aria-label="Benchmark summary">
+  <article class="metric-card metric-all"><div class="metric-label">Injected events<span class="metric-icon">{{ icon('evaluation', 18) }}</span></div><strong>{{ "{:,}".format(totals.get('truth_events', 0)) }}</strong><small>Injected labels in held-out data</small></article>
+  <article class="metric-card metric-good"><div class="metric-label">Control observations<span class="metric-icon">{{ icon('good', 18) }}</span></div><strong>{{ "{:,}".format(totals.get('eligible_points', 0)) }}</strong><small>Eligible points outside fault windows</small></article>
+  <article class="metric-card metric-suspect"><div class="metric-label">False alarms / 1,000<span class="metric-icon">{{ icon('warning', 18) }}</span></div><strong>{{ score(rates.get('false_alarms_per_1000_valid_observations')) }}</strong><small>Per 1,000 eligible control points</small></article>
+  <article class="metric-card metric-needs-review"><div class="metric-label">Detector runtime<span class="metric-icon">{{ icon('clock', 18) }}</span></div><strong>{{ score(rates.get('runtime_seconds')) }} <small>s</small></strong><small>Elapsed time for the scored run</small></article>
+</section>
+<section class="panel" aria-labelledby="fault-scores-heading">
+  <div class="panel-top"><div><h2 id="fault-scores-heading">Performance by fault</h2><p class="panel-subtitle">Event matching on held-out series. Point F1 appears where observations can be matched.</p></div></div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th scope="col">Fault</th><th scope="col">Matched</th><th scope="col">Missed</th><th scope="col">False alerts</th><th scope="col">Event precision</th><th scope="col">Event recall</th><th scope="col">Point F1</th><th scope="col">Median delay</th></tr></thead>
+      <tbody>
+        {% for fault, result in rates['faults'].items() %}
+        {% set events = (result.get('events') or {}) %}
+        <tr>
+          <th scope="row">{{ fault|reason_text }}</th>
+          <td class="tabular">{{ events.get('tp', '—') }}</td>
+          <td class="tabular">{{ events.get('fn', '—') }}</td>
+          <td class="tabular">{{ events.get('fp', '—') }}</td>
+          <td class="tabular">{{ score(events.get('precision')) }}</td>
+          <td class="tabular">{{ score(events.get('recall')) }}</td>
+          <td class="tabular">{{ score((result.get('points') or {}).get('f1')) }}</td>
+          <td class="tabular">{% if events.get('median_delay_seconds') is not none %}{{ "{:,.0f}".format(events['median_delay_seconds']) }} s{% else %}—{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% else %}
+<section class="panel evaluation-coverage" aria-labelledby="coverage-heading">
+  <div class="panel-top">
+    <div><h2 id="coverage-heading">Observation coverage</h2><p class="panel-subtitle">{{ "{:,}".format(total) }} original observations reviewed</p></div>
+  </div>
+  <div class="coverage-grid">
+    {% for status in ['GOOD','SUSPECT','NEEDS_REVIEW','INVALID'] %}
+    <div>{{ status_pill(status) }}<strong>{{ "{:,}".format(counts.get(status, 0)) }}</strong></div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+{% if report and run.source_kind == 'field' and rates.get('series') %}
+<section class="panel observations-panel" aria-labelledby="field-coverage-heading">
+  <div class="panel-top"><div><h2 id="field-coverage-heading">Field series coverage</h2><p class="panel-subtitle">Exploratory detector activity on unlabeled Mendeley observations</p></div></div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th scope="col">Series</th><th scope="col">Observations</th><th scope="col">Eligible</th><th scope="col">Good</th><th scope="col">Suspect</th><th scope="col">Needs review</th><th scope="col">Invalid</th></tr></thead>
+      <tbody>
+        {% for item in rates['series'] %}
+        <tr><th scope="row"><a class="text-link" href="{{ url_for('signal', run=run.run_id, series=item.series_id) }}">{{ item.series_id }} {{ icon('arrow', 14) }}</a></th>
+          <td class="tabular">{{ "{:,}".format(item.observations) }}</td><td class="tabular">{{ ('%.1f'|format(item.eligible_fraction * 100)) ~ '%' if item.eligible_fraction is not none else '—' }}</td>
+          {% for status in ['GOOD','SUSPECT','NEEDS_REVIEW','INVALID'] %}<td class="tabular">{{ "{:,}".format(item.status_counts.get(status, 0)) }}</td>{% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+<section class="panel observations-panel" aria-labelledby="activity-heading">
+  <div class="panel-top">
+    <div><h2 id="activity-heading">Quality flag activity</h2><p class="panel-subtitle">Counts by detector reason for {{ run.title }}</p></div>
+    <a class="text-link" href="{{ url_for('signal', run=run.run_id) }}"><span>Review signal</span> <span class="icon-directional">{{ icon('arrow', 15) }}</span></a>
+  </div>
+  {% if reason_counts %}
+  <div class="table-wrap">
+    <table><thead><tr><th scope="col">Check</th><th scope="col">Reason code</th><th scope="col">Status</th><th scope="col">Flags</th></tr></thead>
+      <tbody>
+      {% for (code, status), count in reason_counts %}
+      <tr><th scope="row">{{ code|reason_text }}</th><td><code>{{ code }}</code></td><td>{{ status_pill(status) }}</td><td class="tabular">{{ "{:,}".format(count) }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}<p class="empty-state">This run contains no recorded quality flags.</p>{% endif %}
+</section>
+{% endblock %}

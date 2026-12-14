@@ -1,0 +1,6 @@
+{% macro icon(name, size=20) -%}
+<svg class="icon" width="{{ size }}" height="{{ size }}" aria-hidden="true"><use href="#icon-{{ name }}"></use></svg>
+{%- endmacro %}
+{% macro status_pill(status) -%}
+<span class="status status-{{ status|lower }}"><span class="status-dot"></span>{{ tr(status|status_text) }}</span>
+{%- endmacro %}

@@ -1,0 +1,33 @@
+{
+  "profile_name": "synthetic-demo",
+  "profile_version": "1.0.0",
+  "unit": "% (synthetic fixture scale)",
+  "sampling": {
+    "expected_interval_seconds": 600,
+    "gap_factor": 1.5,
+    "basis": "The synthetic fixture is generated at ten-minute intervals."
+  },
+  "hard_range": {
+    "minimum": 0,
+    "maximum": 100,
+    "basis": "The synthetic signal and generator define a closed 0–100 scale."
+  },
+  "hampel": {
+    "window_seconds": 6600,
+    "min_history": 5,
+    "n_sigma": 3,
+    "minimum_deviation": 5
+  },
+  "flatline": {
+    "minimum_duration_seconds": 6600,
+    "minimum_samples": 12,
+    "maximum_spread": 0.05
+  },
+  "step": {
+    "minimum_change": 12,
+    "minimum_rate_per_hour": 72,
+    "confirmation_samples": 3,
+    "confirmation_tolerance": 3
+  },
+  "warning": "These thresholds define synthetic detector behavior. They are demonstration and benchmark settings, not physical sensor limits."
+}

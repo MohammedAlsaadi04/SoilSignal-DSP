@@ -1,0 +1,40 @@
+{
+  "profile_name": "mendeley-v2-native-sut-exploratory",
+  "profile_version": "1.0.0",
+  "unit": "relative %",
+  "source_order": "descending",
+  "sampling": {
+    "maximum_intervals_by_series": {
+      "SUT00001": 924,
+      "SUT00002": 930,
+      "SUT00003": 927,
+      "SUT00004": 925.5,
+      "SUT00005": 925.5
+    },
+    "basis": "Exploratory review limits at 1.5× each series' audited modal and median adjacent interval (616, 620, 618, 617 and 617 seconds respectively). Coverage excludes SUT00006 because its median is 3663.5 seconds and observed intervals are much more dispersed. A timing flag indicates a long observed interval in an event-driven source."
+  },
+  "analysis_continuity_seconds": 7200,
+  "review_range": {
+    "minimum": 0,
+    "maximum": 100,
+    "basis": "The publisher data dictionary describes a relative 0–100 probe output. Readings outside that documented scale remain visible and are left out of numeric detector baselines."
+  },
+  "hampel": {
+    "window_seconds": 7200,
+    "min_history": 5,
+    "n_sigma": 3.5,
+    "minimum_deviation": 8
+  },
+  "flatline": {
+    "minimum_duration_seconds": 3600,
+    "minimum_samples": 7,
+    "maximum_spread": 0
+  },
+  "step": {
+    "minimum_change": 12,
+    "minimum_rate_per_hour": 60,
+    "confirmation_samples": 3,
+    "confirmation_tolerance": 3
+  },
+  "warning": "Numeric thresholds are exploratory review settings for relative probe output without independent labels. The two-hour continuity cap also prevents comparisons across long intervals in SUT00006. Flatline flags identify equal recorded values with elapsed support. Candidate flags do not establish device failure, volumetric moisture or real-data detection accuracy."
+}

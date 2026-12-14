@@ -1,0 +1,68 @@
+{% from '_macros.html' import icon %}
+{% if run is defined and run %}
+<details id="dataset-evidence" class="dataset-evidence"><summary>{{ tr('Data details') }}</summary>
+  <div class="dataset-evidence-body">
+    <p class="evidence-lead"><strong>{{ run.title }}</strong> · {{ run.source_label }}{% if run.unit %} · <bdi dir="ltr">{{ run.unit }}</bdi>{% endif %}</p>
+    {% if page == 'overview' %}
+    <p><bdi dir="ltr">{{ "{:,}".format(total) }}</bdi> {{ tr('observations') }} · <bdi dir="ltr">{{ series_list|length }}</bdi> {{ tr('series') }}
+    {% if field_summary and field_summary.cadence == field_summary.cadence %}
+      · {{ tr('Typical sample spacing') }}:
+      {% if field_summary.cadence >= 3600 %}<bdi dir="ltr">{{ '%.1f'|format(field_summary.cadence / 3600) }}</bdi> {{ tr('hours') }}
+      {% else %}<bdi dir="ltr">{{ '%.1f'|format(field_summary.cadence / 60) }}</bdi> {{ tr('minutes') }}{% endif %}
+    {% endif %}
+    </p>
+    {% endif %}
+    {% if page == "evaluation" %}
+    <form class="run-switch" method="get" action="{{ url_for(page) }}" data-submit-on-change>
+      <label for="active-run">Dataset</label>
+      <span class="select-shell">
+        {{ icon('database', 16) }}
+        <select id="active-run" name="run">
+          {% for item in runs %}
+          <option value="{{ item.run_id }}"{% if run.run_id == item.run_id %} selected{% endif %}>{{ item.title }}</option>
+          {% endfor %}
+        </select>
+        {{ icon('chevron-down', 14) }}
+      </span>
+      <noscript><button class="button button-outline" type="submit">Open</button></noscript>
+    </form>
+    {% else %}
+    <ul class="evidence-runs">
+      {% for item in runs %}
+      <li><a class="text-link" href="{{ url_for(page, run=item.run_id) }}"{% if item.run_id == run.run_id %} aria-current="true"{% endif %}>{{ item.title }}</a></li>
+      {% endfor %}
+    </ul>
+    <p class="evidence-links">
+      <a class="text-link" href="{{ url_for('export', artifact='metadata', run=run.run_id) }}">{{ tr("Run manifest") }}</a>
+      <span aria-hidden="true">·</span>
+      <a class="text-link" href="{{ url_for('export', artifact='observations', run=run.run_id) }}">{{ tr("Export observations") }}</a>
+      <span aria-hidden="true">·</span>
+      <a class="text-link" href="{{ url_for('export', artifact='flags', run=run.run_id) }}">{{ tr("Export flags") }}</a>
+      <span aria-hidden="true">·</span>
+      <a class="text-link" href="{{ workspace_url('evaluation') }}">{{ tr('Saved evaluation report') }}</a>
+    </p>
+    {% if field %}
+    {% if field_summary %}
+    <p>{{ tr('Selected window quality') }} · <bdi dir="ltr">{{ field_summary.eligible }}</bdi> {{ tr('QC-eligible') }}
+      · <bdi dir="ltr">{{ field_summary.out_of_range }}</bdi> {{ tr('outside the documented range') }}
+      {% if field_summary.threshold is not none %}
+      · <span data-window-gap-count>{{ field_summary.gaps }}</span> {{ tr('recorded gaps intersecting the window') }} ({{ tr('strictly over') }} <bdi dir="ltr">{{ '%g'|format(field_summary.threshold) }} s</bdi>)
+      {% endif %}
+    </p>
+    {% endif %}
+    <p>{{ ("القراءات الأصلية في الأرشيف" if language == "ar" else "Original archive records") }} <bdi dir="ltr">{{ "{:,}".format(field.archive_unique_keys) }}</bdi> · {{ "القراءات المحمّلة" if language == "ar" else "Loaded records" }} <bdi dir="ltr">{{ "{:,}".format(run.row_count) }}</bdi></p>
+    <div class="evidence-technical" dir="ltr" lang="en">
+      <p>Native source <code>{{ field.native_member }}</code> · DOI {{ field.doi }} · CC BY 4.0.</p>
+      <p>Archive dates {{ field.archive_start_utc|lab_value }} – {{ field.archive_end_utc|lab_value }} {{ display_zone }}. Europe/Rome source times are stored and exported in UTC.</p>
+      <p>Relative probe output on the publisher’s documented 0–100 scale. Original readings outside that range are retained.</p>
+      <ul class="sensor-list" aria-label="Native moisture instruments">
+        {% for sensor, count in field.sensor_counts.items() %}
+        <li><a class="text-link" href="{{ page_url(series=sensor, observation=none, event=none, begin=none, end=none, full=none) }}">{{ sensor }}</a> · {{ "{:,}".format(count) }} original readings</li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+    {% endif %}
+  </div>
+</details>
+{% endif %}

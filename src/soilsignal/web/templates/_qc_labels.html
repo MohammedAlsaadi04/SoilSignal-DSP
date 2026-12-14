@@ -1,0 +1,10 @@
+{% macro field_marker_label(color) -%}
+  {{- tr(evidence_labels.get({'suspect': 'detector', 'review': 'context'}.get(color, color), evidence_labels.unknown)) -}}
+{%- endmacro %}
+
+{% macro evidence_pill(kind, status) -%}
+  <span class="status status-{{ {'unflagged':'good', 'context':'needs_review', 'detector':'suspect', 'excluded':'invalid', 'invalid':'invalid'}.get(kind, 'unknown') }}"
+        data-category="{{ kind }}" title="{{ tr('Raw status') }} · {{ status }}"{% if kind == 'excluded' %} data-qc-exclusion{% endif %}>
+    <span class="status-dot"></span>{{ tr(evidence_labels[kind]) }}
+  </span>
+{%- endmacro %}

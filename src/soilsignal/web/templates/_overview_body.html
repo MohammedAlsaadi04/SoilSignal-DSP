@@ -1,0 +1,52 @@
+{% from '_macros.html' import icon, status_pill %}
+{% from '_qc_labels.html' import evidence_pill with context %}
+<header class="page-header instrument-header">
+  <div class="header-title-group">
+    <h1>{{ tr('Telemetry overview') }}</h1>
+    <p class="header-run-meta">{{ run.title }}</p>
+  </div>
+  <a class="text-link header-action-link" href="#dataset-evidence">{{ tr('Data details') }}</a>
+</header>
+{% include '_chart.html' %}
+
+<div class="below-chart">
+  <section class="panel flags-panel" aria-labelledby="recent-heading">
+    <div class="panel-top">
+      <div><h2 id="recent-heading">{{ tr('Recent quality flags') }}</h2><p class="panel-subtitle">{{ tr('Latest alerts in') }} <bdi dir="ltr">{{ series }}</bdi></p></div>
+      <a class="text-link" href="{{ workspace_url('signal') }}"><span>{{ tr('Review signal') }}</span> <span class="icon-directional">{{ icon('arrow', 15) }}</span></a>
+    </div>
+    {% if recent %}
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th scope="col">{{ tr('Alert time in') }} <bdi dir="ltr">{{ display_zone }}</bdi></th><th scope="col">{{ tr('Check') }}</th><th scope="col">{{ tr('Status') }}</th><th scope="col"><span class="sr-only">Inspect</span></th></tr></thead>
+        <tbody>
+          {% for item in recent %}
+          <tr>
+            <td class="tabular"><bdi dir="ltr">{{ item.alert|time_label }}</bdi></td>
+            <td title="{{ item.reason_code }}">{{ tr(item.reason_code|reason_text) }}</td>
+            <td>{{ evidence_pill(evidence_by_id[item.observation_id], item.status) if field else status_pill(item.status) }}</td>
+            <td class="row-arrow"><a href="{{ inspect_url(item.observation_id, item.event_id) }}"
+              aria-label="{{ tr('Inspect {reason} at {time}').format(reason=tr(item.reason_code|reason_text), time=item.alert|time_label) }}"><span class="icon-directional">{{ icon('chevron-right', 15) }}</span></a></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="empty-state">{{ tr('No quality flags in this window') }} · <bdi dir="ltr">{{ series }}</bdi></p>
+    {% endif %}
+  </section>
+  <aside class="panel source-panel" aria-labelledby="source-heading"{% if field %} hidden{% endif %}>
+    <div class="panel-top"><div><h2 id="source-heading">Run provenance</h2><p class="panel-subtitle">Source and reproducibility information</p></div></div>
+    <dl class="provenance">
+      <div><dt>Source</dt><dd>{{ run.source_label }}</dd></div>
+      <div><dt>Run ID</dt><dd class="mono">{{ run.run_id }}</dd></div>
+      {% if run.config_hash %}<div><dt>Profile hash</dt><dd class="mono">{{ run.config_hash[:12] }}</dd></div>{% endif %}
+      {% if run.code_version %}<div><dt>Code version</dt><dd class="mono">{{ run.code_version[:20] }}</dd></div>{% endif %}
+    </dl>
+    <div class="source-export">
+      <a class="text-link" href="{{ url_for('export', artifact='metadata', run=run.run_id) }}">{{ icon('file', 16) }} Download run manifest</a>
+      <a class="text-link" href="{{ url_for('export', artifact='observations', run=run.run_id) }}">{{ icon('download', 16) }} Export observations</a>
+    </div>
+  </aside>
+</div>

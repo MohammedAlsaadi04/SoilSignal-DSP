@@ -1,0 +1,113 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import icon %}
+{% block title %}{{ tr('Testing') }}{% endblock %}
+{% block content %}
+<header class="page-header instrument-header">
+  <div class="header-title-group">
+    <h1>{{ tr('Testing') }}</h1>
+    <span class="simulation-badge">{{ tr('Teaching simulation') }}</span>
+    <p class="header-run-meta">{{ tr('Choose a scenario and compare the replay with the expected outcome.') }}</p>
+  </div>
+</header>
+<nav class="primary-scenarios" aria-label="{{ tr('Primary tests') }}">
+  {% for key, label in primary.items() %}
+  <a class="plot-control" href="{{ workspace_url('testing', scenario=key) }}"{% if key == choice %} aria-current="page"{% endif %}>{{ tr(label) }}</a>
+  {% endfor %}
+</nav>
+{% set intro = {
+  'telemetry': 'Replay a communication gap, an unusable packet, and repeated usable values.',
+  'command': 'Use a fixture-only limit and consecutive eligible readings from Zone 1. An invalid reading resets the count.',
+  'response': 'After a simulated command, compare the eligible readings with the earlier value and the simulated meter record.'
+} %}
+{% set expected = {
+  'telemetry': 'No early alert. The timeout must be crossed before the readings return.',
+  'command': 'A complete log with no timely command yields an alert. Missing log coverage leaves the command unknown.',
+  'response': 'An isolated peak does not confirm a response. A sustained rise needs adequate eligible coverage.'
+} %}
+{% set inspect = {
+  'telemetry': 'Start with timestamps and packet reception. Verify invalid readings separately. Repeated usable values are not missing packets.',
+  'command': 'Start with controller logs, configured delays, and whether coverage includes the deadline.',
+  'response': 'Start with controller timestamps and meter coverage. If needed, inspect the tank level, pump status, valve position, and piping for restrictions or leaks.'
+} %}
+<section class="panel replay-panel">
+  <h2>{{ tr(primary[choice]) }}</h2>
+  <p class="scenario-intro"><strong>{{ tr('What are we testing?') }}</strong> {{ tr(intro[choice]) }}</p>
+  {% if choice in ('command', 'response') %}
+  <p>{{ tr('This educational replay can count a detector-flagged reading that meets basic eligibility and the other replay criteria. It never operates hardware.') }}</p>
+  {% endif %}
+  <p><strong>{{ tr('What did we expect?') }}</strong> {{ tr(expected[choice]) }}</p>
+  <form class="lab-controls" method="post" action="{{ workspace_url('testing', scenario=choice) }}">
+    <input type="hidden" name="scenario" value="{{ choice }}">
+    <label for="option">{{ tr('Timeout' if choice == 'telemetry' else 'Evidence fixture') }}</label>
+    <span class="select-shell">
+      <select id="option" name="option">{% for key, label in options.items() %}<option value="{{ key }}"{% if key == option %} selected{% endif %}>{{ tr(label) }}</option>{% endfor %}</select>
+      {{ icon('chevron-down', 14) }}
+    </span>
+    {% if choice == 'response' %}
+    <label for="duration">{{ tr('Observation window') }}</label>
+    <span class="select-shell">
+      <select id="duration" name="duration" dir="ltr">{% for period in ('30','60') %}<option value="{{ period }}"{% if period == duration %} selected{% endif %}>{{ period }} min</option>{% endfor %}</select>
+      {{ icon('chevron-down', 14) }}
+    </span>
+    {% endif %}
+    <button class="button button-primary" type="submit">{{ tr('Run Test') }}</button>
+  </form>
+  {% if result %}
+  <div class="primary-result" data-replay-result="{{ result.message }}">
+    <p class="result-label">{{ tr('What happened?') }}</p>
+    <h3>{{ tr(result.message) }}</h3>
+    {% if choice == 'telemetry' %}
+      <p>{{ tr('Configured timeout') }} <bdi dir="ltr">{{ result.timeout }} min</bdi> ·
+        {{ tr('Alert at elapsed') }} <bdi dir="ltr" data-stale-seconds="{{ result.stale_seconds }}">{{ result.stale_seconds // 60 }} min {{ result.stale_seconds % 60 }} s</bdi>.
+        {{ tr('An invalid packet did not reset the clock. An unchanged valid reading did. A usable reading later restored telemetry.') }}</p>
+    {% elif choice == 'command' %}
+      <p>{{ tr('Fixture limit') }} <bdi dir="ltr">≤ {{ result.threshold }}</bdi> · {{ tr('Consecutive eligible samples') }} <bdi dir="ltr">{{ result.consecutive }}</bdi> ·
+        {{ tr('Need at elapsed') }} <bdi dir="ltr">{{ result.needed }} min</bdi> · {{ tr('Command deadline') }} <bdi dir="ltr">{{ result.deadline }} min</bdi>.
+        {{ tr('The raw −20 readings contribute zero eligible samples. Only Zone 1 is evaluated for this alert.') }}</p>
+    {% else %}
+      <p>{{ tr('Observation window') }} <bdi dir="ltr">{{ result.window }} min</bdi> · {{ tr(result.flow) }}{% if result.volume is not none %} <bdi dir="ltr">({{ result.volume }} L)</bdi>{% endif %}.</p>
+    {% endif %}
+    {% set span = result.samples[-1][0] %}
+    <figure class="replay-figure">
+    <svg class="replay-timeline" viewBox="0 0 600 90" role="img" aria-label="{{ tr('Simulated readings by elapsed time') }}" dir="ltr">
+      <line x1="32" x2="568" y1="57" y2="57" stroke="#82958c"/>
+      {% for minute, value in result.samples %}
+      {% set x = 32 + (minute / span) * 536 %}
+      {% if value is none %}
+      <text x="{{ x }}" y="38" text-anchor="middle">—</text>
+      {% elif value < 0 %}
+      <path d="M{{ x }},44 l5,5 l-5,5 l-5,-5 Z" class="marker-diamond"/>
+      <text x="{{ x }}" y="38" text-anchor="middle">{{ value }}</text>
+      {% else %}
+      <circle cx="{{ x }}" cy="49" r="4" fill="#4d7065"/>
+      <text x="{{ x }}" y="38" text-anchor="middle">{{ value }}</text>
+      {% endif %}
+      <text x="{{ x }}" y="76" text-anchor="middle">{{ minute }}</text>
+      {% endfor %}
+      {% if result.stale_seconds is defined %}
+      {% set x = 32 + (result.stale_seconds / 60 / span) * 536 %}
+      <line x1="{{ x }}" x2="{{ x }}" y1="22" y2="57" stroke="#99631b" stroke-dasharray="3 3"/>
+      <text x="{{ x }}" y="15" text-anchor="middle">{{ tr('Stale alert') }}</text>
+      {% endif %}
+    </svg>
+    <figcaption>{{ tr('Elapsed time in minutes') }}</figcaption>
+    </figure>
+  </div>
+  {% endif %}
+  <details class="replay-evidence">
+    <summary>{{ tr('What should we inspect first?') }}</summary>
+    <p>{{ tr(inspect[choice]) }}</p>
+    {% if result and choice == 'response' %}
+      <p>{{ tr('Minimum rise') }} <bdi dir="ltr">{{ result.rise }}</bdi> · {{ tr('Minimum sustained rise duration') }} <bdi dir="ltr">{{ result.sustain }} min</bdi> ·
+        {{ tr('Minimum eligible readings') }} <bdi dir="ltr">{{ result.minimum_eligible }}</bdi> ·
+        {{ tr('Maximum eligible coverage gap') }} <bdi dir="ltr">{{ result.maximum_gap }} min</bdi>.</p>
+    {% endif %}
+  </details>
+</section>
+{% if advanced_available %}
+<details class="field-examples advanced-tests-disclosure">
+  <summary>{{ tr('Advanced Tests') }}</summary>
+  <p><a class="text-link" href="{{ workspace_url('testing', scenario='jump') }}">{{ tr('Open advanced DSP replay') }}</a></p>
+</details>
+{% endif %}
+{% endblock %}

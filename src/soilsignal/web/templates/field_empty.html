@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+{% block title %}Field data unavailable{% endblock %}
+{% block content %}
+<header class="page-header"><div><h1>No verified field run is available</h1><p>SoilSignal uses original Mendeley V2 farm observations in this view.</p></div></header>
+<section class="panel empty-state">
+  <p>From the SoilSignal project directory, run this to download or reuse the verified Mendeley V2 archive and prepare a field run:</p>
+  <p><code>{{ prepare_command }}</code></p>
+  <p>Already have the publisher archive (<code>c837v6p8ph-2.zip</code>)? Supply its path instead:</p>
+  <p><code>{{ prepare_command }} --archive "PATH_TO_VERIFIED_ARCHIVE.zip"</code></p>
+  <p>Open the workspace again after the import completes.</p>
+</section>
+{% endblock %}

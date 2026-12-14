@@ -1,0 +1,20 @@
+{
+  "profile_name": "synthetic-demo-only",
+  "channel": "soil_moisture_pct",
+  "unit": "% (synthetic fixture scale)",
+  "sampling": {
+    "expected_interval_seconds": 600,
+    "gap_factor": 1.5
+  },
+  "hampel": {
+    "window": 11,
+    "n_sigma": 3.0,
+    "minimum_deviation": 5.0,
+    "min_history": 5
+  },
+  "flatline": {
+    "min_run": 12,
+    "tolerance": 0.05
+  },
+  "warning": "These values are provisional demonstration parameters, not calibrated sensor limits. Do not copy them to Mendeley or a physical sensor without validation."
+}

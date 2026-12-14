@@ -1,0 +1,178 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import icon %}
+{% block title %}Testing{% endblock %}
+{% block content %}
+<header class="page-header instrument-header">
+  <div class="header-title-group">
+    <h1>{{ tr('Testing') }}</h1>
+    <span class="simulation-badge">{{ tr('Teaching simulation') }}</span>
+    <p class="header-run-meta">{{ tr('DSP acceptance lab · local deterministic replay') }}</p>
+  </div>
+  <a class="text-link header-action-link" href="{{ workspace_url('testing', scenario='telemetry') }}">{{ tr("Back to primary tests") }}</a>
+</header>
+
+<form class="lab-controls" method="post" action="{{ workspace_url('testing') }}">
+  <label for="scenario">{{ tr('Scenario') }}</label>
+  <span class="select-shell">
+    <select id="scenario" name="scenario">
+      {% for key, label in scenarios.items() %}
+      <option value="{{ key }}"{% if key == choice %} selected{% endif %}>{{ tr(label) }}</option>
+      {% endfor %}
+    </select>
+    {{ icon('chevron-down', 14) }}
+  </span>
+  <span class="lab-controls-group" data-irrigation-setting{% if choice != "irrigation" %} hidden{% endif %}>
+    <label for="consecutive">{{ tr('Consecutive readings (irrigation replay)') }}</label>
+    <span class="select-shell">
+      <select id="consecutive" name="consecutive">
+        {% for value in consecutive_options %}<option value="{{ value }}"{% if value == consecutive %} selected{% endif %}>{{ value }}</option>{% endfor %}
+      </select>
+      {{ icon('chevron-down', 14) }}
+    </span>
+  </span>
+  <button class="button button-primary" type="submit">{{ tr('Run Test') }}</button>
+</form>
+<section class="panel test-preview" aria-labelledby="test-preview-heading">
+  <div class="panel-top">
+    <div>
+      <h2 id="test-preview-heading">{{ tr('What this test checks') }}</h2>
+      {% set previews = {
+        'jump': 'A Spike (brief impulse) and a sustained step start at the same level. Expect the spike and the step to be distinguished.',
+        'irrigation': 'Expect one request from the consecutive low readings. With two required, 19, −20, −20 must produce zero requests.',
+        'delayed': 'Expect no stale alert because the delivery delay stays below the threshold.',
+        'field': 'View recorded detector outputs. The field window has no ground-truth labels, so the result is N/A.'
+      } %}
+      {% for key in scenarios %}
+      <p class="panel-subtitle" data-test-preview="{{ key }}"{% if key != choice %} hidden{% endif %}>{{ tr(previews.get(key, 'Expect a stale alert during the pause and recovery only when a usable reading returns.')) }}</p>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+{% if error %}<p class="panel empty-state" role="alert">Testing input unavailable. {{ error }}</p>{% endif %}
+{% if result %}
+<section class="panel chart-panel lab-timeline" aria-labelledby="lab-timeline-heading">
+  <div class="panel-top">
+    <div>
+      <h2 id="lab-timeline-heading">{{ tr('Signal timeline') }}</h2>
+      <p class="panel-subtitle">Mendeley V2 native probe data · <bdi dir="ltr">{{ result.background.sensor }}</bdi> · relative % · <bdi dir="ltr">{{ display_zone }}</bdi></p>
+      <p class="panel-subtitle"><bdi dir="ltr">{{ result.background.background_id }}</bdi> · native median interval <bdi dir="ltr">{{ '%g'|format(result.cadence_seconds) }} s</bdi></p>
+    </div>
+  </div>
+  <div class="plot" dir="ltr">
+    <svg viewBox="0 0 {{ chart.width }} {{ chart.height }}" role="img" aria-labelledby="lab-plot-title" class="signal-chart">
+      <title id="lab-plot-title">{{ tr(result.label) }}. Circled point is the selected reading. Vertical dashed marks show actual alert times.</title>
+      {% for tick in chart.grid_y %}
+      <line class="axis-grid" x1="{{ chart.left }}" x2="{{ chart.right }}" y1="{{ tick.y }}" y2="{{ tick.y }}"/>
+      <text class="axis-label" x="{{ chart.left - 8 }}" y="{{ tick.y + 4 }}" text-anchor="end">{{ tick.label }}</text>
+      {% endfor %}
+      {% for tick in chart.grid_x %}
+      <text class="axis-label" x="{{ tick.x }}" y="{{ chart.bottom + 20 }}" text-anchor="middle">{{ tick.label }}</text>
+      {% endfor %}
+      {% for x, labels in chart.alert_markers.items() %}
+      <line class="event-boundary" data-alert="{{ labels|join(', ') }}" x1="{{ x }}" x2="{{ x }}" y1="{{ chart.top }}" y2="{{ chart.bottom }}">
+        <title>{{ labels|join(', ') }}</title>
+      </line>
+      {% endfor %}
+      {% for path in chart.paths %}
+      {% if path.single %}<circle class="line-point" r="2.4" cx="{{ path.single[0] }}" cy="{{ path.single[1] }}"/>
+      {% else %}<path class="measurement-line" d="{{ path.line }}"/>{% endif %}
+      {% endfor %}
+      {% for path in chart.filter_paths %}
+      {% if path.single %}<circle class="dsp-filter-point" r="3" cx="{{ path.single[0] }}" cy="{{ path.single[1] }}"/>
+      {% else %}<path class="dsp-filter-line" d="{{ path.line }}"/>{% endif %}
+      {% endfor %}
+      {% if chart.selection %}
+      <circle class="selected-raw-point" data-observation="{{ chart.selection.id }}" r="7" cx="{{ chart.selection.x }}" cy="{{ chart.selection.y }}"/>
+      {% endif %}
+    </svg>
+  </div>
+  <div class="chart-footer">
+    <div class="legend" aria-label="Timeline legend">
+      {% if choice == "jump" %}
+      <span><i class="legend-line"></i>Injected spike</span>
+      <span><i class="dsp-filter-key"></i>Injected sustained step</span>
+      {% elif choice == "irrigation" %}
+      <span><i class="legend-line"></i>Field copy with injected low readings</span>
+      <span><i class="dsp-filter-key"></i>Untouched farm readings</span>
+      {% else %}<span><i class="legend-line"></i>Recorded probe values</span>{% endif %}
+      {% if chart.selection %}<span><i class="selected-key"></i>{{ "Jump sample" if choice == "jump" else ("Alerted sample" if choice == "field" else ("Injected decision sample" if choice == "irrigation" else "Resumed sample")) }}</span>{% endif %}
+      {% if chart.alert_markers %}<span><i class="interval-key"></i>{{ "Expected request" if choice == "irrigation" else "Runtime alert or recovery" }}</span>{% endif %}
+    </div>
+  </div>
+</section>
+
+<section class="panel lab-results" aria-labelledby="lab-results-heading" data-result="{{ result.result }}">
+  <div class="panel-top"><h2 id="lab-results-heading">{{ tr('Expected / Observed / Result') }}</h2><strong>{{ result.result }}</strong></div>
+  {% if choice == "irrigation" %}
+  <p class="lab-summary-note"><strong>{{ tr("What happened") }}</strong> · {{ tr("Invalid reading control") }} <bdi dir="ltr">[19, −20, −20]</bdi> · <strong data-invalid-requests="{{ result.invalid_requests }}">{{ result.invalid_requests }}</strong> {% if language == "ar" %}طلبات محاكاة{% else %}simulated requests{% endif %}. {{ tr("Raw values are retained.") }} {{ tr("A simulated request does not establish valve action.") }}</p>
+  {% endif %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th scope="col">{{ tr('Check') }}</th><th scope="col">{{ tr('Expected') }}</th><th scope="col">{{ tr('Observed') }}</th><th scope="col">{{ tr('Result') }}</th></tr></thead>
+      <tbody>
+      {% for check in result.checks %}
+      <tr><th scope="row">{{ tr(check.label) }}</th><td>{{ tr(check.expected) }}</td><td><bdi dir="ltr">{{ check.observed|lab_value }}</bdi></td><td>{{ "PASS" if check.passed else "FAIL" }}</td></tr>
+      {% else %}
+      <tr>
+        <th scope="row">{{ tr('Untouched field replay') }}</th><td>No ground-truth event labels</td>
+        <td>{% for reason, count in result.observed_counts.items() %}<div>{{ reason }} · {{ count }} flag rows</div>{% else %}No observed flag outputs{% endfor %}</td>
+        <td>N/A</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="lab-evidence" lang="en" dir="ltr">
+    {% if choice == "jump" %}
+    <p>Same real background · +{{ result.jump_points }} points at {{ result.onset_utc|lab_value }} in both traces.</p>
+    {% for name, metrics in result.metrics.items() %}
+    <p><strong>{{ "Spike" if name == "spike" else "Sustained step" }}</strong>
+      · First flag at the jump {{ (metrics.first_at_jump.issue_utc if metrics.first_at_jump else none)|lab_value }}
+      {% if metrics.first_at_jump %}({{ metrics.first_at_jump.reason }}){% endif %}
+      {% if metrics.hampel_delay_seconds is not none %} · Spike delay {{ '%g'|format(metrics.hampel_delay_seconds) }} s{% endif %}
+      · Step confirmed at onset {{ (metrics.step_at_jump.issue_utc if metrics.step_at_jump else none)|lab_value }}
+      {% if metrics.step_delay_seconds is not none %} · Confirmation delay {{ '%g'|format(metrics.step_delay_seconds) }} s{% endif %}
+      {% if metrics.first_other_step %} · {{ "STEP_RATE at the return edge" if name == "spike" else "Other STEP_RATE" }} at {{ metrics.first_other_step.issue_utc|lab_value }} ({{ '%g'|format(metrics.other_step_delay_seconds) }} s after that sample){% endif %}</p>
+    {% endfor %}
+    {% elif choice == "irrigation" %}
+    <p>Replay-only demo rule for Zone 1: dry at ≤ {{ result.threshold }} relative % (including equality).
+       Request after {{ result.consecutive }} consecutive valid dry readings, once per dry sequence.
+       Missing, out-of-range or unordered readings reset the sequence; the native stale limit is {{ '%g'|format(result.stale_seconds) }} s (strictly exceeded).
+       The threshold is for this course fixture.</p>
+    <p>Untouched Zone 1: {{ result.native_count }} samples, minimum {{ '%g'|format(result.native_min) }} relative %,
+       {{ result.native_dry }} dry readings and {{ result.native_requests }} expected requests. Field outcome N/A.
+       This is a single-zone policy demonstration. Zone 2 is outside this test.</p>
+    <p><a class="text-link" href="{{ url_for('signal', series='SUT00001', range='all', begin=result.field_window.window_start_utc, end=result.field_window.window_end_utc, _anchor='signal-chart-panel') }}">Open the untouched Zone 1 threshold crossing</a>
+       · {{ result.field_dry }} dry readings, {{ result.field_requests|length }} expected requests on replay. Field outcome N/A.
+       {% if result.field_requests %}First expected {{ result.field_requests[0].sample_utc|lab_value }} {{ display_zone }}.{% endif %}</p>
+    <p>Controlled copy: 20 → 19 → 18 at the original acquisition timestamps.</p>
+    <dl class="detail-grid">
+      <div><dt>Dry condition</dt><dd>Evaluated on the injected copy</dd></div>
+      <div><dt>Expected request</dt><dd>{% for stamp in result.requests %}{{ stamp|lab_value }} {{ display_zone }}{% else %}None{% endfor %}</dd></div>
+      <div><dt>Observed command</dt><dd>Unknown · command log unavailable</dd></div>
+      <div><dt>Valve acknowledgement</dt><dd>Unknown · acknowledgement log unavailable</dd></div>
+      <div><dt>Observed water flow</dt><dd>Unknown · independent flow measurement unavailable</dd></div>
+      <div><dt>Delayed moisture response</dt><dd>Unknown · original next reading {{ '%g'|format(result.native_followup) }} relative %</dd></div>
+    </dl>
+    <details><summary>Injected source records</summary>
+      <ul>{% for item in result.injections %}<li>Source key {{ item.source_key }} · {{ item.sample_utc|lab_value }} {{ display_zone }}
+        · original {{ '%g'|format(item.original) }} → injected {{ item.injected }}</li>{% endfor %}</ul>
+    </details>
+    {% elif choice == "field" %}
+    <p>Observed detector output. Native values and acquisition times were replayed without injection. Cause is unconfirmed.</p>
+    {% for reason, count in result.observed_final_intervals.items() %}<p>{{ reason }} · {{ count }} distinct final intervals</p>{% endfor %}
+    {% else %}
+    <p>Configured threshold {{ '%g'|format(result.threshold_seconds) }} s · stale when elapsed time is strictly greater.
+       Virtual clock resolution 1 s. Actual silence {{ '%g'|format(result.silence_seconds) }} s.</p>
+    <p>Last usable delivery {{ result.anchor_utc|lab_value }} · first returning packet {{ result.resumed_utc|lab_value }}
+      {% for item in result.alerts.availability %}{% if item.reason == 'RECOVERED' %} · usable measurement resumed {{ item.issue_utc|lab_value }}{% endif %}{% endfor %}
+      · batch GAP at resume {{ "observed" if result.gap_observed else "absent" }}.</p>
+    {% if choice == "delayed" %}<p>Delay is applied to delivery only. Native acquisition {{ result.resumed_acquisition_utc|lab_value }}.</p>
+    {% else %}<p>{{ result.withheld_observation_ids|length }} native samples withheld for this test. The cause is simulated absent data.</p>{% endif %}
+    {% endif %}
+    <p class="panel-subtitle">Times in {{ display_zone }}. Source DOI {{ source.source_doi }}.</p>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

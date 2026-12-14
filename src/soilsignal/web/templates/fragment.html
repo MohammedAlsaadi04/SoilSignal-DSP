@@ -1,0 +1,22 @@
+<main class="content" id="content">
+{% if page == 'overview' %}
+{% include '_overview_body.html' %}
+{% else %}
+{% include '_signal_body.html' %}
+{% endif %}
+{% include '_dataset_evidence.html' %}
+{% set target = 'ar' if language == 'en' else 'en' %}
+<script type="application/json" data-fragment-meta>{{ {
+  'title': ('Overview' if page == 'overview' else 'Signal review') + ' · SoilSignal',
+  'nav': {
+    'overview-home': workspace_url('overview'),
+    'overview': workspace_url('overview'),
+    'signal': workspace_url('signal'),
+    'testing': workspace_url('testing'),
+  },
+  'language': {
+    'lang': target,
+    'href': language_url(target),
+  },
+}|compact_json|safe }}</script>
+</main>

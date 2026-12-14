@@ -1,0 +1,23 @@
+{
+  "dataset_name": "SoilSignal deterministic synthetic soil telemetry demo",
+  "is_synthetic": true,
+  "seed": 20261203,
+  "interval_minutes_nominal": 10,
+  "expected_observations_without_gaps": 1008,
+  "actual_observations": 1005,
+  "missing_sample_indices": [
+    890,
+    891,
+    892
+  ],
+  "injected_fault_types": [
+    "spike",
+    "flatline",
+    "drift",
+    "missing_interval"
+  ],
+  "natural_context_events": [
+    "two simulated irrigation-related moisture steps"
+  ],
+  "warning": "Training/demo fixture only. Not a real sensor dataset and not evidence of field performance."
+}

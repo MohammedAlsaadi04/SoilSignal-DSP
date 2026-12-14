@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "sensor_ids": ["SUT00001", "SUT00002", "SUT00003"],
+  "segments_per_sensor_per_role": 2,
+  "segment_samples": 28,
+  "native_interval_min_seconds": 590,
+  "native_interval_max_seconds": 650,
+  "controlled_background_max_spread": 2,
+  "jump_sample_index": 6,
+  "jump_points": 15,
+  "spike_delay_seconds": 0,
+  "step_confirmation_offset_samples": 2,
+  "pause_minutes": [30, 60, 120],
+  "delayed_delivery_minutes": 12,
+  "max_stale_delay_after_threshold_seconds": 1,
+  "expected_threshold_seconds": {
+    "SUT00001": 924,
+    "SUT00002": 930,
+    "SUT00003": 927
+  }
+}

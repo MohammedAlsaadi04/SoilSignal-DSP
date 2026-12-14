@@ -1,0 +1,361 @@
+{% from '_macros.html' import icon %}
+{% from '_qc_labels.html' import field_marker_label with context %}
+{% macro valve_label(edge, stamp, record) -%}
+  {%- if record and record.is_original and record.timestamp == stamp and record.state == ('1' if edge == 'opened' else '0') -%}
+    {{ tr('Valve opened' if edge == 'opened' else 'Valve closed') }}
+  {%- else -%}
+    {{ tr('Reconstructed event start' if edge == 'opened' else 'Reconstructed event end') }}
+  {%- endif -%}
+{%- endmacro %}
+<section id="signal-chart-panel" class="panel chart-panel" tabindex="-1" aria-labelledby="chart-heading">
+  <div class="plot-loading-bar" aria-hidden="true"></div>
+  <div class="panel-top chart-top">
+    <div class="chart-identity">
+      <div class="chart-title-row">
+        <h2 id="chart-heading">{{ tr('Soil moisture signal') }}</h2>
+        {% if valve_example and zoom == valve_example.window %}
+        <span class="field-demo-label">{{ tr('Verified field example · Zone 1') }} <span class="meta-sep" aria-hidden="true">·</span> <bdi dir="ltr">14 Jun 2025</bdi></span>
+        {% endif %}
+      </div>
+      <p class="panel-subtitle" data-series="{{ series }}">
+        <bdi>{% if zone %}{{ tr('Soil Sensor 1' if zone == 'Zone 1' else 'Soil Sensor 2') }}{% else %}{{ series }}{% endif %}</bdi>
+        <span class="meta-sep" aria-hidden="true">·</span>
+        <bdi dir="ltr">{{ run.unit }}</bdi>
+        <span class="meta-sep" aria-hidden="true">·</span>
+        <bdi dir="ltr">{{ display_zone }}</bdi>
+      </p>
+    </div>
+    <span class="chart-period" dir="ltr">{{ icon('calendar', 14) }}<span>{% if zoom and chart %}{{ window_start|time_label('%d %b %Y, %H:%M') }} – {{ window_end|time_label('%d %b %Y, %H:%M') }} {{ display_zone }}{% else %}{{ date_range }}{% endif %}</span></span>
+  </div>
+  <div class="instrument-toolbar">
+    <div class="chart-controls">
+      {% if zones %}
+      <div class="segmented" role="group" aria-label="{{ tr('Farm zone') }}">
+        {% for name, sensor in zones.items() %}
+        <a data-keep-plot="zone-{{ loop.index }}" href="{{ page_url(series=sensor, observation=none, event=none, begin=none, end=none, full=none, _anchor='signal-chart-panel') }}"{% if series == sensor %} aria-current="true" class="selected"{% endif %}>{{ tr("Soil Sensor 1" if loop.index == 1 else "Soil Sensor 2") }}</a>
+        {% endfor %}
+      </div>
+      {% elif series_list|length > 1 %}
+      <form class="series-filter" action="{{ url_for(page) }}" method="get" data-submit-on-change>
+        <input type="hidden" name="run" value="{{ run.run_id }}">
+        <input type="hidden" name="range" value="{{ range_key }}">
+        {% if zoom and not observation %}
+        <input type="hidden" name="begin" value="{{ zoom[0] }}">
+        <input type="hidden" name="end" value="{{ zoom[1] }}">
+        {% endif %}
+        {% if scale == 'fixed' %}<input type="hidden" name="scale" value="fixed">{% endif %}
+        {% if overlay %}<input type="hidden" name="overlay" value="{{ overlay }}">{% endif %}
+        <label class="sr-only" for="chart-series">Series</label>
+        <span class="select-shell">
+          <select name="series" id="chart-series">
+            {% for option in series_list %}<option{% if series == option %} selected{% endif %}>{{ option }}</option>{% endfor %}
+          </select>
+          {{ icon('chevron-down', 13) }}
+        </span>
+        <noscript><button class="button button-outline" type="submit">Open</button></noscript>
+      </form>
+      {% endif %}
+      <div class="segmented" role="group" aria-label="{{ tr('Chart range') }}">
+        {% for key, range in ranges.items() %}
+        <a data-keep-plot="range-{{ key }}" href="{{ page_url(range=key, full='1', _anchor='signal-chart-panel') }}"{% if range_key == key and not zoom %} aria-current="true" class="selected"{% endif %}>{{ tr(range[0]) }}</a>
+        {% endfor %}
+      </div>
+    </div>
+    {% if chart or zoom %}
+    <div class="plot-tools" role="group" aria-label="{{ tr('Chart exploration') }}">
+      <div class="plot-buttons">
+        <button class="plot-control" type="button" data-undo-zoom hidden>{{ icon('undo', 14) }}<span>{{ tr("Undo zoom") }}</span></button>
+        {% if zoom_in %}<a class="plot-control" data-keep-plot="zoom-in" href="{{ zoom_in }}#signal-chart-panel" aria-label="{{ tr('Zoom in on time') }}">{{ tr('+ Zoom') }}</a>{% endif %}
+        {% if zoom_out %}<a class="plot-control" data-keep-plot="zoom-out" href="{{ zoom_out }}#signal-chart-panel" aria-label="{{ tr('Zoom out on time') }}">{{ tr('− Zoom') }}</a>{% endif %}
+        {% if zoom %}<a class="plot-control" data-keep-plot="reset" href="{{ page_url(begin=none, end=none, full='1') }}#signal-chart-panel">{{ tr('Reset zoom') }}</a>{% endif %}
+        {% if chart %}
+        {% if scale == 'fixed' %}
+        <a class="plot-control is-active" data-keep-plot="scale" href="{{ page_url(scale='auto') }}#signal-chart-panel" aria-label="{{ tr('Fit Y scale to view') }}" aria-pressed="true">{{ tr('Y: Fixed') }}</a>
+        {% else %}
+        <a class="plot-control" data-keep-plot="scale" href="{{ page_url(scale='fixed') }}#signal-chart-panel" aria-label="{{ tr('Keep Y scale fixed') }}" aria-pressed="false">{{ tr('Y: Auto') }}</a>
+        {% endif %}
+        {% endif %}
+      </div>
+      {% if chart and chart.start_seconds < chart.end_seconds %}<span class="plot-hint">{{ tr('Drag to zoom in time') }}</span>{% endif %}
+    </div>
+    {% endif %}
+  </div>
+  {% if course_demo %}
+  <div class="plot-tools dsp-comparison">
+    <div class="plot-buttons" role="group" aria-label="Filter comparison">
+      <a class="plot-control" data-keep-plot="raw" href="{{ page_url(overlay=none, _anchor='signal-chart-panel') }}"{% if not overlay %} aria-current="true"{% endif %}>Raw only</a>
+      {% for key, label in filter_choices.items() %}
+      <a class="plot-control" data-keep-plot="filter-{{ key }}" href="{{ page_url(overlay=key, _anchor='signal-chart-panel') }}"{% if overlay == key %} aria-current="true"{% endif %}>{{ label }}</a>
+      {% endfor %}
+    </div>
+    {% if dsp_outcomes %}
+    <div class="dsp-outcomes">
+      <div><strong>Spike amplitude above baseline</strong>
+        <span>{{ '%g'|format(dsp_outcomes.raw_spike) }} → {% if dsp_outcomes.filtered_spike is not none %}{{ '%g'|format(dsp_outcomes.filtered_spike) }} points{% else %}Unavailable{% endif %}</span>
+      </div>
+      <div><strong>Filter delay to 50% of step height</strong>
+        <span>{% if dsp_outcomes.step_delay is not none %}{{ dsp_outcomes.step_delay[0] }} {{ 'sample' if dsp_outcomes.step_delay[0] == 1 else 'samples' }} ({{ '%g'|format(dsp_outcomes.step_delay[1]) }} min){% else %}No crossing{% endif %}</span>
+      </div>
+      <small>Full synthetic replay · STEP_RATE alert delay is a separate QC result.</small>
+    </div>
+    {% endif %}
+  </div>
+  {% endif %}
+  <div class="chart-error" data-chart-error role="alert" hidden></div>
+  {% if chart %}
+  {% if not chart.plottable_count %}<p class="empty-state">{{ tr('No observations in the selected interval.') }}</p>{% elif field and chart.plottable_count < 4 %}<p class="empty-state">{{ tr('Sparse window. Individual recordings are shown at their actual times.') }}</p>{% endif %}
+  <div class="plot" dir="ltr" data-plot
+       data-zoomable="{{ 'true' if chart.start_seconds < chart.end_seconds else 'false' }}"
+       data-quality-eligible="{{ tr('QC-eligible reading') }}"
+       data-quality-excluded="{{ field_marker_label('excluded') }}"
+       data-quality-invalid="{{ field_marker_label('invalid') }}"
+       data-basic-eligibility="{{ tr('Meets basic eligibility checks') }}"
+       data-detector-caveat="{{ tr('Unusual signal pattern — not a confirmed measurement error') }}"
+       data-unknown-eligibility="{{ tr('Eligibility unresolved') }}"
+       data-unknown="{{ tr('Unresolved evidence') }}"
+       data-reasons-label="{{ tr('QC reasons') }}"
+       data-contextual-label="{{ tr('Contextual QC note') }}"
+       data-contextual-caveat="{{ tr('not proof of a fault') }}"
+       data-reasons-none="{{ tr('None recorded') }}"
+       data-gap-label="{{ tr('No observation at cursor') }}"
+       data-empty-label="{{ tr('Empty interval') }}"
+       data-drag-short-label="{{ tr('Drag further to zoom') }}"
+       data-error-title="{{ tr('Could not update the chart.') }}"
+       data-retry-label="{{ tr('Retry') }}"
+       data-loading-label="{{ tr('Updating chart…') }}"
+       data-display-zone="{{ display_zone }}"
+       data-zoom-url="{{ page_url(begin=none, end=none) }}#signal-chart-panel"
+       data-start="{{ chart.start_seconds }}" data-end="{{ chart.end_seconds }}"
+       data-left="{{ chart.left }}" data-right="{{ chart.right }}"
+       data-top="{{ chart.top }}" data-bottom="{{ chart.bottom }}">
+    <svg viewBox="0 0 {{ chart.width }} {{ chart.height }}" role="group" aria-labelledby="plot-title plot-desc" class="signal-chart">
+      <title id="plot-title">{{ tr('Soil moisture by timestamp') }}</title>
+      <desc id="plot-desc">{{ series }} · {{ date_range }} · {{ display_zone }}. {{ tr('Use the observation table to inspect exact values and quality flags.') }}</desc>
+      <defs>
+        <clipPath id="plot-clip">
+          <rect x="{{ chart.left }}" y="{{ chart.top }}" width="{{ chart.right - chart.left }}" height="{{ chart.bottom - chart.top }}"/>
+        </clipPath>
+        <linearGradient id="signal-fill" x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0%" stop-color="#519c7d" stop-opacity=".22"/>
+          <stop offset="100%" stop-color="#519c7d" stop-opacity=".025"/>
+        </linearGradient>
+      </defs>
+      {% for tick in chart.grid_y %}
+      <line class="axis-grid" x1="{{ chart.left }}" x2="{{ chart.right }}" y1="{{ tick.y }}" y2="{{ tick.y }}"/>
+      <text class="axis-label" x="{{ chart.left - 10 }}" y="{{ tick.y + 4 }}" text-anchor="end">{{ tick.label }}</text>
+      {% endfor %}
+      {% for tick in chart.grid_x %}
+      <line class="axis-grid grid-vertical" x1="{{ tick.x }}" x2="{{ tick.x }}" y1="{{ chart.top }}" y2="{{ chart.bottom }}"/>
+      <text class="axis-label axis-time{% if loop.first %} axis-first{% elif loop.last %} axis-last{% endif %}" x="{{ tick.x }}" y="{{ chart.bottom + 23 }}" text-anchor="middle">{{ tick.label }}</text>
+      {% endfor %}
+      {% for edge, x, stamp in chart.valve_edges %}
+      {% set record = valve_example.edge_records[edge] if valve_example else none %}
+      {% set label = valve_label(edge, stamp, record) %}
+      {% set label_x = [chart.left + 6, [x, chart.right - 6]|min]|max %}
+      {% set anchor = 'start' if x < chart.left + 132 else ('end' if x > chart.right - 132 else 'middle') %}
+      {% set badge_x = [chart.left + 17, [x, chart.right - 17]|min]|max %}
+      {% set hit_left = [chart.left, x - 9]|max %}
+      <a class="valve-edge" data-valve-edge="{{ edge }}" data-valve-utc="{{ stamp.isoformat() }}"
+         {% if record and record.timestamp == stamp %}data-valve-source-row="{{ record.source_row }}"{% endif %}
+         href="#valve-{{ edge }}" aria-label="{{ label }} · {{ stamp|time_label('%d %b %Y, %H:%M:%S') }} {{ display_zone }}">
+        <line class="valve-stem" x1="{{ x }}" x2="{{ x }}" y1="{{ chart.top + 14 }}" y2="{{ chart.bottom }}"/>
+        <rect class="valve-hit" x="{{ hit_left }}" y="0" width="{{ [chart.right, x + 9]|min - hit_left }}" height="{{ chart.bottom }}"/>
+        <text class="valve-label" x="{{ label_x }}" y="{{ chart.top - 5 }}" text-anchor="{{ anchor }}">{{ label }}</text>
+        <g class="valve-compact" aria-hidden="true">
+          <path d="M{{ badge_x }},17 L{{ x }},{{ chart.top + 14 }}"/>
+          <circle cx="{{ badge_x }}" cy="16" r="15"/>
+          <text x="{{ badge_x }}" y="23" text-anchor="middle">{{ 1 if edge == 'opened' else 2 }}</text>
+        </g>
+        <title>{{ label }} · {{ stamp|time_label('%d %b %Y, %H:%M:%S') }} {{ display_zone }}</title>
+      </a>
+      {% endfor %}
+      <g class="plot-trace-layer" clip-path="url(#plot-clip)">
+      {% for left, right in chart.event_spans %}
+      {% if left == right %}
+      <line class="event-boundary" x1="{{ left }}" x2="{{ right }}" y1="{{ chart.top }}" y2="{{ chart.bottom }}"/>
+      {% else %}
+      <rect class="event-interval" x="{{ left }}" y="{{ chart.top }}" width="{{ right - left }}" height="{{ chart.bottom - chart.top }}"/>
+      {% endif %}
+      {% endfor %}
+      {% for path in chart.paths %}
+      {% if path.single %}
+      <circle class="line-point" cx="{{ path.single[0] }}" cy="{{ path.single[1] }}" r="{{ 1.8 if field else 2.4 }}"/>
+      {% else %}
+      {% if not field %}<path d="{{ path.area }}" fill="url(#signal-fill)"/>{% endif %}
+      <path class="measurement-line" d="{{ path.line }}"/>
+      {% endif %}
+      {% endfor %}
+      {% for path in chart.filter_paths %}
+      {% if path.single %}
+      <circle class="dsp-filter-point" cx="{{ path.single[0] }}" cy="{{ path.single[1] }}" r="3"/>
+      {% else %}
+      <path class="dsp-filter-line" d="{{ path.line }}"/>
+      {% endif %}
+      {% endfor %}
+      </g>
+      {% if chart.sample_points %}
+      <g class="plot-sample-points" clip-path="url(#plot-clip)" aria-hidden="true">
+        {% for sx, sy in chart.sample_points %}
+        <circle class="sample-point" cx="{{ sx }}" cy="{{ sy }}" r="2.6"/>
+        {% endfor %}
+      </g>
+      {% endif %}
+      <rect class="plot-selection" data-selection x="0" y="{{ chart.top }}" width="0" height="{{ chart.bottom - chart.top }}" visibility="hidden"/>
+      <line class="plot-selection-edge" data-selection-start x1="0" x2="0" y1="{{ chart.top }}" y2="{{ chart.bottom }}" visibility="hidden"/>
+      <line class="plot-selection-edge" data-selection-end x1="0" x2="0" y1="{{ chart.top }}" y2="{{ chart.bottom }}" visibility="hidden"/>
+      <line class="plot-guide" data-guide x1="0" x2="0" y1="{{ chart.top }}" y2="{{ chart.bottom }}" visibility="hidden"/>
+      <circle class="plot-cursor" data-cursor r="4" visibility="hidden"/>
+      {% for color, markers in chart.marker_groups.items() %}
+      {% for point in markers %}
+      <a href="{{ inspect_url(point.id) }}"
+         {% if field %}aria-description="{{ chart.tooltip_points_compact[point.point_index][3] }} {{ display_zone }} · {{ point.codes|join(', ') }}{% if color == 'suspect' %} · {{ tr('Meets basic eligibility checks') }} · {{ tr('Unusual signal pattern — not a confirmed measurement error') }}{% endif %}"{% endif %}
+         {% if point.point_index is defined %}data-point-index="{{ point.point_index }}"{% endif %}
+         aria-label="{% if field %}{{ field_marker_label(color) }} · {{ point.id }}{% else %}Inspect {{ point.status|status_text|lower }} observation {{ point.id }}{% endif %}" class="marker-link">
+        {% if field and color in ('excluded', 'invalid') %}
+        <path class="plot-marker marker-{{ color }} marker-diamond" d="M{{ point.x }},{{ point.y - 5 }} L{{ point.x + 5 }},{{ point.y }} L{{ point.x }},{{ point.y + 5 }} L{{ point.x - 5 }},{{ point.y }} Z"/>
+        {% else %}
+        <circle class="plot-marker marker-{{ color }}" cx="{{ point.x }}" cy="{{ point.y }}" r="{{ 3 if field else 4 }}"/>
+        {% endif %}
+      </a>
+      {% endfor %}
+      {% endfor %}
+      {% if chart.selection %}
+      <circle class="selected-raw-point" data-observation="{{ chart.selection.id }}" data-raw-value="{{ chart.selection.value }}" cx="{{ chart.selection.x }}" cy="{{ chart.selection.y }}" r="8">
+        <title>{{ tr('Selected raw reading') }} {{ chart.selection.value }} {{ run.unit }}</title>
+      </circle>
+      {% endif %}
+    </svg>
+    <div class="plot-drag-readout" data-drag-readout hidden aria-live="off"></div>
+    <div class="plot-tooltip" dir="{{ 'rtl' if language == 'ar' else 'ltr' }}" data-tooltip hidden>
+      <div class="tooltip-head" data-tooltip-value>
+        <strong class="tooltip-reading" dir="ltr" data-tooltip-reading></strong><span class="tooltip-sep" data-tooltip-sep aria-hidden="true"> · </span><span class="tooltip-eligibility" data-tooltip-eligibility></span>
+      </div>
+      <div class="tooltip-reasons" data-tooltip-reasons hidden></div>
+      <span class="tooltip-time" dir="ltr" data-tooltip-time></span>
+    </div>
+    <script type="application/json" data-plot-points>{{ (chart.tooltip_points_compact if chart.tooltip_points_compact is defined else chart.tooltip_points)|compact_json|safe }}</script>
+    <script type="application/json" data-gap-times>{{ chart.gap_times|compact_json|safe }}</script>
+    <script type="application/json" data-reason-kinds>{{ chart.reason_kinds|compact_json|safe }}</script>
+    <script type="application/json" data-plot-reason-sets>{{ (chart.reason_sets if chart.reason_sets is defined else [[]])|compact_json|safe }}</script>
+    <script type="application/json" data-plot-reason-labels>{{ {
+      'FLATLINE': tr('Flatline'),
+      'GAP': tr('Gap'),
+      'INSUFFICIENT_SIGNAL_COVERAGE': tr('Insufficient signal coverage'),
+      'SPIKE_HAMPEL': tr('SPIKE_HAMPEL'|reason_text),
+      'STEP_RATE': tr('Step rate'),
+      'RANGE_DOCUMENTED': tr('Range documented'),
+      'RANGE_HARD': tr('Range hard'),
+      'DUPLICATE_TIMESTAMP': tr('Duplicate timestamp')
+    }|compact_json|safe }}</script>
+    {% if chart.valve_edges %}
+    <div class="valve-compact-key" dir="{{ 'rtl' if language == 'ar' else 'ltr' }}" aria-label="{{ tr('Valve markers') }}">
+      {% for edge, x, stamp in chart.valve_edges %}
+      {% set record = valve_example.edge_records[edge] if valve_example else none %}
+      <a href="#valve-{{ edge }}" data-valve-record="{{ edge }}"><span aria-hidden="true">{{ 1 if edge == 'opened' else 2 }}</span>
+        {{ valve_label(edge, stamp, record) }} <bdi dir="ltr">{{ stamp|time_label('%H:%M') }}</bdi>
+      </a>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+  {% else %}
+  <p class="empty-state">{{ tr('This selection has no numeric observations with resolved timestamps.') }}</p>
+  {% endif %}
+  <div class="chart-footer">
+    <div class="legend" aria-label="{{ tr('Chart legend') }}">
+      <span><i class="legend-line"></i>{{ tr('QC-eligible readings') if field else 'Moisture reading' }}</span>
+      {% if chart and chart.sample_points %}<span><i class="legend-point legend-sample"></i>{{ tr('Recorded sample') }}</span>{% endif %}
+      <span class="legend-guide-note" data-legend-guide>{{ tr('Lines are visual guides, not measurements between samples') }}</span>
+      {% if overlay and course_demo %}<span><i class="dsp-filter-key"></i>{{ filter_choices[overlay] }}</span>{% endif %}
+      {% if chart and chart.selection %}<span><i class="selected-key"></i>{{ tr('Selected raw reading') }}</span>{% endif %}
+      {% if chart and chart.event_spans %}<span><i class="interval-key"></i>{{ tr('Selected event interval') }}</span>{% endif %}
+      {% if field %}
+      {% if chart and chart.marker_groups.get('suspect') %}<span><i class="legend-point legend-suspect"></i>{{ tr('Unusual signal pattern — not a confirmed measurement error') }}</span>{% endif %}
+      {% if chart and chart.marker_groups.get('context') %}<span><i class="legend-point legend-context"></i>{{ tr('Contextual QC note') }}</span>{% endif %}
+      {% if chart and chart.marker_groups.get('excluded') %}<span><i class="legend-point legend-invalid legend-diamond"></i>{{ field_marker_label('excluded') }}</span>{% endif %}
+      {% if chart and chart.marker_groups.get('invalid') %}<span><i class="legend-point legend-invalid legend-diamond"></i>{{ field_marker_label('invalid') }}</span>{% endif %}
+      {% else %}
+      <span><i class="legend-point legend-suspect"></i>Suspect</span>
+      <span><i class="legend-point legend-review"></i>Needs review</span>
+      {% if chart and chart.marker_groups.get('invalid') %}<span><i class="legend-point legend-invalid"></i>Invalid</span>{% endif %}
+      {% endif %}
+    </div>
+    {% if field %}
+    <div class="field-scope" aria-label="{{ tr('Observation counts') }}">
+      <span>{{ tr('Selected window') }} <bdi dir="ltr"><strong data-field-count="window">{{ "{:,}".format(rows|length) }}</strong></bdi> {{ tr('raw readings') }}</span>
+      <span>{{ tr('Chart') }} <bdi dir="ltr"><strong data-field-count="chart">{{ "{:,}".format(chart.display_count if chart else 0) }}</strong></bdi> {{ tr('plotted') }}</span>
+    </div>
+    {% endif %}
+  </div>
+  {% if field %}
+  <div class="chart-notes">
+    {% if chart and chart.marker_groups.get("excluded") and scale == 'auto' %}
+    <p class="chart-marker-note">{{ 'الماسة الحمراء تشير إلى قياس استبعده فحص الجودة. قد تظهر عند حافة المقياس؛ افتحها لقراءة القيمة الأصلية.' if language == 'ar' else 'A red diamond marks a reading excluded by QC. It may sit at the axis edge. Open it to inspect the raw value.' }}</p>
+    {% endif %}
+    {% if field_summary and field_summary.coverage_unknown %}
+    <p class="chart-marker-note" data-coverage-unknown>{{ tr('Observation coverage is unknown outside the recorded time span.') }}</p>
+    {% endif %}
+    {% if valve_unavailable %}<p class="chart-marker-note">{{ tr('Valve evidence unavailable in this window.') }}</p>{% endif %}
+    <p class="chart-marker-note">{{ tr('Irrigation threshold not configured.') }}</p>
+  </div>
+  <div class="field-disclosures">
+    <details class="field-examples">
+      <summary>{{ tr('Field examples') }}</summary>
+      <ul>
+        <li><a data-keep-plot="valve-example" href="{{ valve_url or page_url(series='SUT00001', range=none, begin=none, end=none, observation=none, event=none, full=none, _anchor='signal-chart-panel') }}">{{ tr('Open verified Sector 1 valve example') }}</a></li>
+        {% for label, href in field_cases %}<li><a data-keep-plot="field-case-{{ loop.index }}" href="{{ href }}">{{ tr(label) }}</a></li>{% endfor %}
+      </ul>
+    </details>
+    {% if irrigation_reference %}
+    <details class="field-examples irrigation-reference">
+      <summary>{{ tr('Typical readings before recorded irrigation') }}</summary>
+      <p>{{ tr('Standard irrigation only. Last eligible original sample strictly before opening, at most 30 minutes old. Times matched in UTC. Unmatched events were left out.') }}</p>
+      <table aria-label="{{ tr('Typical readings before recorded irrigation') }}">
+        <thead><tr><th>{{ tr('Sensor') }}</th><th>{{ tr('Matched events') }}</th><th>{{ tr('Median') }}</th><th>{{ tr('Middle half') }}</th></tr></thead>
+        <tbody>{% for sensor, stats in irrigation_reference.items() %}<tr>
+          <th scope="row"><bdi dir="ltr">{{ sensor }}</bdi></th><td><bdi dir="ltr">{{ stats.matched }} / {{ stats.events }}</bdi></td>
+          <td><bdi dir="ltr">{{ '%g'|format(stats.median) }}</bdi></td><td><bdi dir="ltr">{{ '%g'|format(stats.q1) }}–{{ '%g'|format(stats.q3) }}</bdi></td>
+        </tr>{% endfor %}</tbody>
+      </table>
+      <p>{{ tr('Descriptive relative probe readings. No calibrated irrigation limit is inferred.') }}</p>
+    </details>
+    {% endif %}
+  </div>
+  {% if show_valve %}
+  <div class="field-valve">
+    <p class="valve-window-note">{{ tr('One hour before opening and one hour after closure are included.' if zoom == valve_example.window else 'Context for the full valve example') }}</p>
+    <p class="valve-reading-note">{{ tr('Last reading before opening') }} <bdi dir="ltr">{{ valve_example.before[1] }}</bdi>.
+       {{ tr('First reading after opening') }} <bdi dir="ltr">{{ valve_example.first_after_opening[1] }}</bdi>
+       {{ tr('at time') }} <bdi dir="ltr">{{ valve_example.first_after_opening[0]|time_label('%H:%M:%S') }}</bdi>.
+       {% if valve_example.later_low %}
+       {{ tr('Later readings fell to') }} <bdi dir="ltr">{{ valve_example.later_low[1] }}</bdi>
+       {{ tr('at time') }} <bdi dir="ltr">{{ valve_example.later_low[0]|time_label('%H:%M:%S') }}</bdi>.
+       {% endif %}
+       {{ tr('Last reading before the final closure record') }} <bdi dir="ltr">{{ valve_example.before_end[1] }}</bdi>
+       {{ tr('at time') }} <bdi dir="ltr">{{ valve_example.before_end[0]|time_label('%H:%M:%S') }}</bdi>
+       (<bdi dir="ltr">{{ '%g'|format(valve_example.last_reading_lead_seconds) }}</bdi> {{ tr('seconds before closure') }}).
+       {{ tr('First reading after final closure') }} <bdi dir="ltr">{{ valve_example.after_end[1] }}</bdi>
+       {{ tr('at time') }} <bdi dir="ltr">{{ valve_example.after_end[0]|time_label('%H:%M:%S') }}</bdi>.
+       <bdi dir="ltr">{{ display_zone }}</bdi>.</p>
+    <p class="valve-caveat">{{ tr('The probe measures one spot. The archive does not explain why the readings fell or rose, or establish continuous flow.') }}</p>
+    <details id="valve-log" class="valve-log">
+      <summary>{{ tr('Valve log details') }}</summary>
+      <ol>
+        {% for record in valve_example.log_records %}
+        {% set state = 'open' if record.state == '1' else 'closed' %}
+        <li{% if loop.first %} id="valve-opened"{% elif loop.last %} id="valve-closed"{% endif %}>
+          <bdi dir="ltr">{{ record.timestamp|time_label('%H:%M:%S') }}</bdi>
+          <strong>{{ tr('Original open state' if record.is_original and state == 'open' else
+                       ('Original closed state' if record.is_original else
+                       ('Inferred open state' if state == 'open' else 'Inferred closed state'))) }}</strong>
+          {{ tr('Source row') }} <bdi dir="ltr">{{ record.source_row }}</bdi>
+        </li>
+        {% endfor %}
+      </ol>
+      <p><bdi dir="ltr">{{ display_zone }}</bdi> · <bdi dir="ltr">{{ valve_example.valve }}</bdi> · <code>{{ valve_example.valve_member }}</code></p>
+      <p>{{ tr('Publisher event row') }} <bdi dir="ltr">{{ valve_example.event_row }}</bdi> · <code>{{ valve_example.event_member }}</code></p>
+    </details>
+  </div>
+  {% endif %}
+  {% endif %}
+</section>
